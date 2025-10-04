@@ -1,0 +1,984 @@
+'use client'
+
+import { useState, useMemo } from 'react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Badge } from '@/components/ui/badge'
+import { Separator } from '@/components/ui/separator'
+import { ChefHat, Clock, Users, AlertTriangle, ArrowLeft, Utensils } from 'lucide-react'
+
+interface Recipe {
+  id: number
+  name: string
+  category: string
+  prepTime: number
+  servings: number
+  calories: number
+  protein: number
+  allergens: string[]
+  ingredients: {
+    item: string
+    amount: string
+    alternatives?: { [key: string]: string }
+  }[]
+  instructions: string[]
+  tags: string[]
+}
+
+const ALLERGENS = [
+  { id: 'lactose', name: 'Lactose', icon: '🥛' },
+  { id: 'gluten', name: 'Glúten', icon: '🌾' },
+  { id: 'nuts', name: 'Oleaginosas', icon: '🥜' },
+  { id: 'eggs', name: 'Ovos', icon: '🥚' },
+  { id: 'soy', name: 'Soja', icon: '🫘' },
+  { id: 'fish', name: 'Peixes', icon: '🐟' }
+]
+
+const RECIPES: Recipe[] = [
+  {
+    id: 1,
+    name: "Smoothie Proteico de Banana",
+    category: "Bebidas",
+    prepTime: 5,
+    servings: 1,
+    calories: 320,
+    protein: 25,
+    allergens: ['lactose'],
+    ingredients: [
+      { item: "Banana", amount: "1 unidade" },
+      { item: "Leite", amount: "200ml", alternatives: { lactose: "Leite de amêndoas" } },
+      { item: "Whey protein", amount: "30g" },
+      { item: "Aveia", amount: "2 colheres de sopa", alternatives: { gluten: "Aveia sem glúten" } },
+      { item: "Mel", amount: "1 colher de chá" }
+    ],
+    instructions: [
+      "Descasque a banana e corte em pedaços",
+      "Adicione todos os ingredientes no liquidificador",
+      "Bata por 1-2 minutos até ficar cremoso",
+      "Sirva imediatamente"
+    ],
+    tags: ["pós-treino", "café da manhã", "rápido"]
+  },
+  {
+    id: 2,
+    name: "Omelete de Claras com Espinafre",
+    category: "Pratos Principais",
+    prepTime: 10,
+    servings: 1,
+    calories: 180,
+    protein: 20,
+    allergens: ['eggs'],
+    ingredients: [
+      { item: "Claras de ovo", amount: "4 unidades", alternatives: { eggs: "Tofu mexido (150g)" } },
+      { item: "Espinafre fresco", amount: "1 xícara" },
+      { item: "Tomate cereja", amount: "5 unidades" },
+      { item: "Azeite", amount: "1 colher de chá" },
+      { item: "Sal e pimenta", amount: "a gosto" }
+    ],
+    instructions: [
+      "Aqueça o azeite em uma frigideira antiaderente",
+      "Refogue o espinafre até murchar",
+      "Bata as claras com sal e pimenta",
+      "Despeje as claras na frigideira com o espinafre",
+      "Adicione os tomates cereja",
+      "Cozinhe por 3-4 minutos e dobre ao meio"
+    ],
+    tags: ["baixo carboidrato", "café da manhã", "vegetariano"]
+  },
+  {
+    id: 3,
+    name: "Salada de Quinoa com Frango",
+    category: "Saladas",
+    prepTime: 20,
+    servings: 2,
+    calories: 380,
+    protein: 30,
+    allergens: [],
+    ingredients: [
+      { item: "Quinoa", amount: "1 xícara" },
+      { item: "Peito de frango", amount: "200g" },
+      { item: "Pepino", amount: "1 unidade" },
+      { item: "Tomate", amount: "2 unidades" },
+      { item: "Rúcula", amount: "2 xícaras" },
+      { item: "Azeite extra virgem", amount: "2 colheres de sopa" },
+      { item: "Limão", amount: "1 unidade" }
+    ],
+    instructions: [
+      "Cozinhe a quinoa em água fervente por 15 minutos",
+      "Tempere e grelhe o frango até dourar",
+      "Corte o frango em cubos",
+      "Pique o pepino e tomate",
+      "Misture todos os ingredientes",
+      "Tempere com azeite, limão, sal e pimenta"
+    ],
+    tags: ["almoço", "completo", "sem glúten"]
+  },
+  {
+    id: 4,
+    name: "Panqueca de Aveia Proteica",
+    category: "Café da Manhã",
+    prepTime: 15,
+    servings: 2,
+    calories: 280,
+    protein: 22,
+    allergens: ['eggs', 'lactose', 'gluten'],
+    ingredients: [
+      { item: "Aveia em flocos", amount: "1/2 xícara", alternatives: { gluten: "Aveia sem glúten" } },
+      { item: "Ovos", amount: "2 unidades", alternatives: { eggs: "2 colheres de sopa de linhaça + 6 colheres de água" } },
+      { item: "Leite", amount: "100ml", alternatives: { lactose: "Leite de coco" } },
+      { item: "Whey protein", amount: "20g" },
+      { item: "Banana", amount: "1/2 unidade" },
+      { item: "Canela", amount: "1 colher de chá" }
+    ],
+    instructions: [
+      "Bata todos os ingredientes no liquidificador",
+      "Deixe a massa descansar por 5 minutos",
+      "Aqueça uma frigideira antiaderente",
+      "Despeje a massa formando panquecas pequenas",
+      "Cozinhe 2-3 minutos de cada lado",
+      "Sirva com frutas vermelhas"
+    ],
+    tags: ["café da manhã", "sem açúcar", "proteico"]
+  },
+  {
+    id: 5,
+    name: "Bowl de Açaí Proteico",
+    category: "Sobremesas Saudáveis",
+    prepTime: 10,
+    servings: 1,
+    calories: 350,
+    protein: 18,
+    allergens: ['lactose', 'nuts'],
+    ingredients: [
+      { item: "Polpa de açaí", amount: "100g" },
+      { item: "Banana congelada", amount: "1/2 unidade" },
+      { item: "Leite", amount: "50ml", alternatives: { lactose: "Leite de aveia" } },
+      { item: "Whey protein", amount: "20g" },
+      { item: "Granola", amount: "2 colheres de sopa", alternatives: { nuts: "Granola sem oleaginosas" } },
+      { item: "Morango", amount: "5 unidades" },
+      { item: "Coco ralado", amount: "1 colher de sopa" }
+    ],
+    instructions: [
+      "Bata a polpa de açaí com banana e leite",
+      "Adicione o whey protein e bata novamente",
+      "Despeje em uma tigela",
+      "Decore com granola, morangos e coco",
+      "Sirva imediatamente"
+    ],
+    tags: ["pós-treino", "antioxidante", "energético"]
+  },
+  {
+    id: 6,
+    name: "Salmão Grelhado com Brócolis",
+    category: "Pratos Principais",
+    prepTime: 25,
+    servings: 1,
+    calories: 420,
+    protein: 35,
+    allergens: ['fish'],
+    ingredients: [
+      { item: "Filé de salmão", amount: "150g", alternatives: { fish: "Peito de frango (150g)" } },
+      { item: "Brócolis", amount: "200g" },
+      { item: "Batata doce", amount: "100g" },
+      { item: "Azeite", amount: "1 colher de sopa" },
+      { item: "Limão", amount: "1/2 unidade" },
+      { item: "Alho", amount: "2 dentes" },
+      { item: "Ervas finas", amount: "a gosto" }
+    ],
+    instructions: [
+      "Tempere o salmão com sal, pimenta e ervas",
+      "Corte a batata doce em cubos e asse por 20 minutos",
+      "Cozinhe o brócolis no vapor por 8 minutos",
+      "Grelhe o salmão por 4 minutos de cada lado",
+      "Refogue o alho no azeite",
+      "Sirva tudo junto com limão"
+    ],
+    tags: ["jantar", "ômega-3", "baixo carboidrato"]
+  },
+  {
+    id: 7,
+    name: "Wrap de Frango com Hummus",
+    category: "Lanches",
+    prepTime: 15,
+    servings: 1,
+    calories: 380,
+    protein: 28,
+    allergens: ['gluten'],
+    ingredients: [
+      { item: "Tortilla integral", amount: "1 unidade", alternatives: { gluten: "Folha de alface grande" } },
+      { item: "Peito de frango desfiado", amount: "100g" },
+      { item: "Hummus", amount: "2 colheres de sopa" },
+      { item: "Pepino", amount: "1/2 unidade" },
+      { item: "Tomate", amount: "1 unidade" },
+      { item: "Rúcula", amount: "1 punhado" },
+      { item: "Cenoura ralada", amount: "2 colheres de sopa" }
+    ],
+    instructions: [
+      "Aqueça a tortilla levemente",
+      "Espalhe o hummus por toda a superfície",
+      "Adicione o frango desfiado",
+      "Coloque os vegetais em uma extremidade",
+      "Enrole firmemente",
+      "Corte ao meio e sirva"
+    ],
+    tags: ["lanche", "portátil", "fibras"]
+  },
+  {
+    id: 8,
+    name: "Iogurte Grego com Granola",
+    category: "Café da Manhã",
+    prepTime: 5,
+    servings: 1,
+    calories: 280,
+    protein: 20,
+    allergens: ['lactose', 'nuts'],
+    ingredients: [
+      { item: "Iogurte grego natural", amount: "150g", alternatives: { lactose: "Iogurte de coco" } },
+      { item: "Granola caseira", amount: "3 colheres de sopa", alternatives: { nuts: "Granola sem oleaginosas" } },
+      { item: "Mirtilo", amount: "1/2 xícara" },
+      { item: "Mel", amount: "1 colher de chá" },
+      { item: "Chia", amount: "1 colher de chá" }
+    ],
+    instructions: [
+      "Coloque o iogurte em uma tigela",
+      "Adicione o mel e misture",
+      "Cubra com granola e mirtilos",
+      "Polvilhe chia por cima",
+      "Sirva imediatamente"
+    ],
+    tags: ["probiótico", "antioxidante", "rápido"]
+  },
+  {
+    id: 9,
+    name: "Hambúrguer de Grão-de-Bico",
+    category: "Pratos Principais",
+    prepTime: 30,
+    servings: 4,
+    calories: 220,
+    protein: 12,
+    allergens: [],
+    ingredients: [
+      { item: "Grão-de-bico cozido", amount: "2 xícaras" },
+      { item: "Cebola", amount: "1/2 unidade" },
+      { item: "Alho", amount: "2 dentes" },
+      { item: "Aveia em flocos", amount: "1/4 xícara" },
+      { item: "Cominho", amount: "1 colher de chá" },
+      { item: "Coentro fresco", amount: "2 colheres de sopa" },
+      { item: "Azeite", amount: "2 colheres de sopa" }
+    ],
+    instructions: [
+      "Amasse o grão-de-bico com um garfo",
+      "Pique a cebola e alho finamente",
+      "Misture todos os ingredientes",
+      "Forme 4 hambúrgueres",
+      "Grelhe por 5 minutos de cada lado",
+      "Sirva com salada"
+    ],
+    tags: ["vegano", "fibras", "proteína vegetal"]
+  },
+  {
+    id: 10,
+    name: "Smoothie Verde Detox",
+    category: "Bebidas",
+    prepTime: 5,
+    servings: 1,
+    calories: 180,
+    protein: 8,
+    allergens: [],
+    ingredients: [
+      { item: "Espinafre fresco", amount: "2 xícaras" },
+      { item: "Maçã verde", amount: "1 unidade" },
+      { item: "Pepino", amount: "1/2 unidade" },
+      { item: "Gengibre", amount: "1 pedaço pequeno" },
+      { item: "Limão", amount: "1/2 unidade" },
+      { item: "Água de coco", amount: "200ml" },
+      { item: "Hortelã", amount: "5 folhas" }
+    ],
+    instructions: [
+      "Lave bem todos os vegetais",
+      "Corte a maçã e pepino",
+      "Adicione tudo no liquidificador",
+      "Bata até ficar homogêneo",
+      "Coe se preferir",
+      "Sirva gelado"
+    ],
+    tags: ["detox", "baixa caloria", "hidratante"]
+  },
+  {
+    id: 11,
+    name: "Peito de Peru com Batata Doce",
+    category: "Pratos Principais",
+    prepTime: 35,
+    servings: 1,
+    calories: 400,
+    protein: 32,
+    allergens: [],
+    ingredients: [
+      { item: "Peito de peru", amount: "150g" },
+      { item: "Batata doce", amount: "200g" },
+      { item: "Aspargos", amount: "150g" },
+      { item: "Azeite", amount: "1 colher de sopa" },
+      { item: "Alecrim", amount: "2 ramos" },
+      { item: "Páprica doce", amount: "1 colher de chá" }
+    ],
+    instructions: [
+      "Corte a batata doce em fatias",
+      "Tempere o peru com páprica e sal",
+      "Asse a batata doce por 25 minutos",
+      "Grelhe o peru por 6 minutos de cada lado",
+      "Refogue os aspargos rapidamente",
+      "Sirva tudo junto com alecrim"
+    ],
+    tags: ["almoço", "carboidrato complexo", "magro"]
+  },
+  {
+    id: 12,
+    name: "Salada de Lentilha com Vegetais",
+    category: "Saladas",
+    prepTime: 25,
+    servings: 2,
+    calories: 320,
+    protein: 18,
+    allergens: [],
+    ingredients: [
+      { item: "Lentilha", amount: "1 xícara" },
+      { item: "Pimentão vermelho", amount: "1 unidade" },
+      { item: "Abobrinha", amount: "1 unidade" },
+      { item: "Cebola roxa", amount: "1/2 unidade" },
+      { item: "Tomate", amount: "2 unidades" },
+      { item: "Azeite", amount: "3 colheres de sopa" },
+      { item: "Vinagre balsâmico", amount: "1 colher de sopa" }
+    ],
+    instructions: [
+      "Cozinhe a lentilha por 20 minutos",
+      "Corte todos os vegetais em cubos",
+      "Escorra e esfrie a lentilha",
+      "Misture com os vegetais",
+      "Tempere com azeite e vinagre",
+      "Deixe marinar por 10 minutos"
+    ],
+    tags: ["vegano", "fibras", "ferro"]
+  },
+  {
+    id: 13,
+    name: "Muffin de Banana Proteico",
+    category: "Lanches",
+    prepTime: 30,
+    servings: 6,
+    calories: 180,
+    protein: 12,
+    allergens: ['eggs', 'lactose', 'gluten'],
+    ingredients: [
+      { item: "Farinha de aveia", amount: "2 xícaras", alternatives: { gluten: "Farinha de amêndoas" } },
+      { item: "Banana madura", amount: "3 unidades" },
+      { item: "Ovos", amount: "2 unidades", alternatives: { eggs: "4 colheres de sopa de aquafaba" } },
+      { item: "Leite", amount: "1/2 xícara", alternatives: { lactose: "Leite de amêndoas" } },
+      { item: "Whey protein", amount: "30g" },
+      { item: "Fermento", amount: "1 colher de chá" },
+      { item: "Canela", amount: "1 colher de chá" }
+    ],
+    instructions: [
+      "Pré-aqueça o forno a 180°C",
+      "Amasse as bananas",
+      "Misture todos os ingredientes úmidos",
+      "Adicione os secos e misture levemente",
+      "Distribua em forminhas de muffin",
+      "Asse por 20-25 minutos"
+    ],
+    tags: ["lanche", "sem açúcar", "portátil"]
+  },
+  {
+    id: 14,
+    name: "Poke Bowl de Atum",
+    category: "Pratos Principais",
+    prepTime: 20,
+    servings: 1,
+    calories: 450,
+    protein: 35,
+    allergens: ['fish', 'soy'],
+    ingredients: [
+      { item: "Atum fresco", amount: "150g", alternatives: { fish: "Tofu marinado (150g)" } },
+      { item: "Arroz integral", amount: "1/2 xícara cozida" },
+      { item: "Abacate", amount: "1/2 unidade" },
+      { item: "Edamame", amount: "1/4 xícara", alternatives: { soy: "Ervilha torta" } },
+      { item: "Pepino", amount: "1/2 unidade" },
+      { item: "Molho shoyu", amount: "1 colher de sopa", alternatives: { soy: "Molho de coco aminos" } },
+      { item: "Gergelim", amount: "1 colher de chá" }
+    ],
+    instructions: [
+      "Corte o atum em cubos",
+      "Marine com shoyu por 10 minutos",
+      "Prepare o arroz como base",
+      "Corte o abacate e pepino",
+      "Monte o bowl com todos os ingredientes",
+      "Finalize com gergelim"
+    ],
+    tags: ["ômega-3", "completo", "asiático"]
+  },
+  {
+    id: 15,
+    name: "Sopa de Legumes com Frango",
+    category: "Sopas",
+    prepTime: 40,
+    servings: 4,
+    calories: 220,
+    protein: 20,
+    allergens: [],
+    ingredients: [
+      { item: "Peito de frango", amount: "300g" },
+      { item: "Cenoura", amount: "2 unidades" },
+      { item: "Aipo", amount: "2 talos" },
+      { item: "Cebola", amount: "1 unidade" },
+      { item: "Abóbora", amount: "200g" },
+      { item: "Caldo de legumes", amount: "1 litro" },
+      { item: "Tomilho", amount: "1 colher de chá" }
+    ],
+    instructions: [
+      "Corte o frango em cubos pequenos",
+      "Pique todos os legumes",
+      "Refogue a cebola até dourar",
+      "Adicione o frango e doure",
+      "Acrescente os legumes e caldo",
+      "Cozinhe por 25 minutos"
+    ],
+    tags: ["reconfortante", "baixa caloria", "nutritivo"]
+  },
+  {
+    id: 16,
+    name: "Tapioca Proteica",
+    category: "Café da Manhã",
+    prepTime: 10,
+    servings: 1,
+    calories: 250,
+    protein: 15,
+    allergens: ['lactose'],
+    ingredients: [
+      { item: "Goma de tapioca", amount: "3 colheres de sopa" },
+      { item: "Queijo cottage", amount: "3 colheres de sopa", alternatives: { lactose: "Pasta de amendoim" } },
+      { item: "Banana", amount: "1/2 unidade" },
+      { item: "Canela", amount: "1 pitada" },
+      { item: "Mel", amount: "1 colher de chá" }
+    ],
+    instructions: [
+      "Aqueça uma frigideira antiaderente",
+      "Espalhe a goma de tapioca",
+      "Quando formar uma massa, vire",
+      "Adicione o recheio em metade",
+      "Dobre ao meio",
+      "Sirva quente"
+    ],
+    tags: ["sem glúten", "brasileiro", "energético"]
+  },
+  {
+    id: 17,
+    name: "Salada de Grão-de-Bico com Atum",
+    category: "Saladas",
+    prepTime: 15,
+    servings: 2,
+    calories: 350,
+    protein: 25,
+    allergens: ['fish'],
+    ingredients: [
+      { item: "Grão-de-bico cozido", amount: "1 xícara" },
+      { item: "Atum em água", amount: "1 lata", alternatives: { fish: "Frango desfiado (150g)" } },
+      { item: "Tomate cereja", amount: "10 unidades" },
+      { item: "Cebola roxa", amount: "1/4 unidade" },
+      { item: "Azeitona", amount: "10 unidades" },
+      { item: "Azeite", amount: "2 colheres de sopa" },
+      { item: "Limão", amount: "1 unidade" }
+    ],
+    instructions: [
+      "Escorra o grão-de-bico e atum",
+      "Corte os tomates ao meio",
+      "Pique a cebola finamente",
+      "Misture todos os ingredientes",
+      "Tempere com azeite e limão",
+      "Deixe descansar por 5 minutos"
+    ],
+    tags: ["prático", "proteína", "mediterrâneo"]
+  },
+  {
+    id: 18,
+    name: "Pudim de Chia com Frutas",
+    category: "Sobremesas Saudáveis",
+    prepTime: 10,
+    servings: 2,
+    calories: 200,
+    protein: 8,
+    allergens: ['lactose'],
+    ingredients: [
+      { item: "Chia", amount: "3 colheres de sopa" },
+      { item: "Leite de coco", amount: "1 xícara", alternatives: { lactose: "Leite de aveia" } },
+      { item: "Mel", amount: "2 colheres de sopa" },
+      { item: "Manga", amount: "1/2 unidade" },
+      { item: "Kiwi", amount: "1 unidade" },
+      { item: "Coco ralado", amount: "1 colher de sopa" }
+    ],
+    instructions: [
+      "Misture chia, leite e mel",
+      "Deixe na geladeira por 4 horas",
+      "Corte as frutas em cubos",
+      "Distribua o pudim em taças",
+      "Decore com frutas e coco",
+      "Sirva gelado"
+    ],
+    tags: ["ômega-3", "fibras", "antioxidante"]
+  },
+  {
+    id: 19,
+    name: "Frango Teriyaki com Legumes",
+    category: "Pratos Principais",
+    prepTime: 30,
+    servings: 2,
+    calories: 380,
+    protein: 30,
+    allergens: ['soy'],
+    ingredients: [
+      { item: "Peito de frango", amount: "300g" },
+      { item: "Brócolis", amount: "200g" },
+      { item: "Cenoura", amount: "1 unidade" },
+      { item: "Pimentão", amount: "1 unidade" },
+      { item: "Molho teriyaki", amount: "3 colheres de sopa", alternatives: { soy: "Molho de gengibre e mel" } },
+      { item: "Gergelim", amount: "1 colher de sopa" },
+      { item: "Azeite", amount: "1 colher de sopa" }
+    ],
+    instructions: [
+      "Corte o frango em tiras",
+      "Corte os legumes em pedaços",
+      "Aqueça o azeite no wok",
+      "Refogue o frango até dourar",
+      "Adicione os legumes",
+      "Finalize com molho teriyaki e gergelim"
+    ],
+    tags: ["asiático", "colorido", "saboroso"]
+  },
+  {
+    id: 20,
+    name: "Barrinhas de Proteína Caseiras",
+    category: "Lanches",
+    prepTime: 20,
+    servings: 8,
+    calories: 180,
+    protein: 12,
+    allergens: ['nuts', 'lactose'],
+    ingredients: [
+      { item: "Tâmaras", amount: "1 xícara" },
+      { item: "Amendoim", amount: "1/2 xícara", alternatives: { nuts: "Sementes de girassol" } },
+      { item: "Whey protein", amount: "40g" },
+      { item: "Aveia", amount: "1/2 xícara" },
+      { item: "Leite em pó", amount: "2 colheres de sopa", alternatives: { lactose: "Leite de coco em pó" } },
+      { item: "Cacau em pó", amount: "2 colheres de sopa" }
+    ],
+    instructions: [
+      "Processe as tâmaras até formar pasta",
+      "Adicione amendoim e pulse",
+      "Misture whey, aveia, leite em pó e cacau",
+      "Combine tudo até formar massa",
+      "Modele em barrinhas",
+      "Refrigere por 2 horas"
+    ],
+    tags: ["sem açúcar", "portátil", "energético"]
+  }
+]
+
+export default function FitnessRecipesApp() {
+  const [selectedAllergies, setSelectedAllergies] = useState<string[]>([])
+  const [showRecipes, setShowRecipes] = useState(false)
+  const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null)
+  const [selectedCategory, setSelectedCategory] = useState<string>('all')
+
+  const categories = ['all', ...Array.from(new Set(RECIPES.map(recipe => recipe.category)))]
+
+  const filteredRecipes = useMemo(() => {
+    let filtered = RECIPES
+
+    if (selectedCategory !== 'all') {
+      filtered = filtered.filter(recipe => recipe.category === selectedCategory)
+    }
+
+    return filtered
+  }, [selectedCategory])
+
+  const getAdaptedIngredients = (recipe: Recipe) => {
+    return recipe.ingredients.map(ingredient => {
+      let adaptedIngredient = { ...ingredient }
+      
+      selectedAllergies.forEach(allergy => {
+        if (ingredient.alternatives && ingredient.alternatives[allergy]) {
+          adaptedIngredient = {
+            ...adaptedIngredient,
+            item: ingredient.alternatives[allergy],
+            isAlternative: true
+          }
+        }
+      })
+      
+      return adaptedIngredient
+    })
+  }
+
+  const handleAllergyChange = (allergyId: string, checked: boolean) => {
+    if (checked) {
+      setSelectedAllergies([...selectedAllergies, allergyId])
+    } else {
+      setSelectedAllergies(selectedAllergies.filter(id => id !== allergyId))
+    }
+  }
+
+  const startApp = () => {
+    setShowRecipes(true)
+  }
+
+  const goBack = () => {
+    if (selectedRecipe) {
+      setSelectedRecipe(null)
+    } else {
+      setShowRecipes(false)
+      setSelectedAllergies([])
+    }
+  }
+
+  if (!showRecipes) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-50 p-4">
+        <div className="max-w-2xl mx-auto">
+          <div className="text-center mb-8 pt-8">
+            <div className="flex items-center justify-center gap-3 mb-4">
+              <ChefHat className="w-12 h-12 text-green-600" />
+              <h1 className="text-4xl font-bold text-gray-800">FitRecipes</h1>
+            </div>
+            <p className="text-xl text-gray-600">
+              Receitas fitness personalizadas para suas necessidades
+            </p>
+          </div>
+
+          <Card className="mb-8">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-orange-500" />
+                Você tem alguma alergia alimentar?
+              </CardTitle>
+              <CardDescription>
+                Selecione suas alergias para recebermos receitas adaptadas especialmente para você
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {ALLERGENS.map((allergen) => (
+                  <div key={allergen.id} className="flex items-center space-x-3 p-3 rounded-lg border hover:bg-gray-50 transition-colors">
+                    <Checkbox
+                      id={allergen.id}
+                      checked={selectedAllergies.includes(allergen.id)}
+                      onCheckedChange={(checked) => handleAllergyChange(allergen.id, checked as boolean)}
+                    />
+                    <label
+                      htmlFor={allergen.id}
+                      className="flex items-center gap-2 cursor-pointer flex-1"
+                    >
+                      <span className="text-2xl">{allergen.icon}</span>
+                      <span className="font-medium">{allergen.name}</span>
+                    </label>
+                  </div>
+                ))}
+              </div>
+              
+              {selectedAllergies.length > 0 && (
+                <div className="mt-6 p-4 bg-blue-50 rounded-lg">
+                  <h3 className="font-semibold text-blue-800 mb-2">Alergias selecionadas:</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedAllergies.map(allergyId => {
+                      const allergen = ALLERGENS.find(a => a.id === allergyId)
+                      return (
+                        <Badge key={allergyId} variant="secondary" className="bg-blue-100 text-blue-800">
+                          {allergen?.icon} {allergen?.name}
+                        </Badge>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <div className="text-center">
+            <Button 
+              onClick={startApp}
+              size="lg"
+              className="bg-gradient-to-r from-green-500 to-blue-600 hover:from-green-600 hover:to-blue-700 text-white px-8 py-3 text-lg"
+            >
+              <Utensils className="w-5 h-5 mr-2" />
+              Ver Receitas Fitness
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (selectedRecipe) {
+    const adaptedIngredients = getAdaptedIngredients(selectedRecipe)
+    
+    return (
+      <div className="min-h-screen bg-gray-50 p-4">
+        <div className="max-w-4xl mx-auto">
+          <div className="mb-6">
+            <Button 
+              onClick={goBack}
+              variant="outline"
+              className="mb-4"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Voltar às receitas
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2">
+              <Card>
+                <CardHeader>
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div>
+                      <CardTitle className="text-2xl mb-2">{selectedRecipe.name}</CardTitle>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedRecipe.tags.map(tag => (
+                          <Badge key={tag} variant="secondary">{tag}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex flex-col sm:items-end gap-2">
+                      <div className="flex items-center gap-4 text-sm text-gray-600">
+                        <div className="flex items-center gap-1">
+                          <Clock className="w-4 h-4" />
+                          {selectedRecipe.prepTime} min
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Users className="w-4 h-4" />
+                          {selectedRecipe.servings} porção{selectedRecipe.servings > 1 ? 'ões' : ''}
+                        </div>
+                      </div>
+                      <div className="flex gap-4 text-sm">
+                        <span className="font-semibold text-green-600">{selectedRecipe.calories} kcal</span>
+                        <span className="font-semibold text-blue-600">{selectedRecipe.protein}g proteína</span>
+                      </div>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-6">
+                    <div>
+                      <h3 className="text-lg font-semibold mb-3">Ingredientes</h3>
+                      <ul className="space-y-2">
+                        {adaptedIngredients.map((ingredient, index) => (
+                          <li key={index} className="flex items-start gap-2">
+                            <span className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0"></span>
+                            <span className={`${ingredient.isAlternative ? 'text-blue-600 font-medium' : ''}`}>
+                              <strong>{ingredient.amount}</strong> de {ingredient.item}
+                              {ingredient.isAlternative && (
+                                <Badge variant="outline" className="ml-2 text-xs">
+                                  Alternativa
+                                </Badge>
+                              )}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <Separator />
+
+                    <div>
+                      <h3 className="text-lg font-semibold mb-3">Modo de Preparo</h3>
+                      <ol className="space-y-3">
+                        {selectedRecipe.instructions.map((instruction, index) => (
+                          <li key={index} className="flex gap-3">
+                            <span className="flex-shrink-0 w-6 h-6 bg-green-500 text-white rounded-full flex items-center justify-center text-sm font-semibold">
+                              {index + 1}
+                            </span>
+                            <span className="pt-0.5">{instruction}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Informações Nutricionais</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    <div className="flex justify-between">
+                      <span>Calorias</span>
+                      <span className="font-semibold">{selectedRecipe.calories} kcal</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Proteínas</span>
+                      <span className="font-semibold">{selectedRecipe.protein}g</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Tempo de preparo</span>
+                      <span className="font-semibold">{selectedRecipe.prepTime} min</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Porções</span>
+                      <span className="font-semibold">{selectedRecipe.servings}</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {selectedAllergies.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <AlertTriangle className="w-5 h-5 text-orange-500" />
+                      Suas Alergias
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      {selectedAllergies.map(allergyId => {
+                        const allergen = ALLERGENS.find(a => a.id === allergyId)
+                        return (
+                          <Badge key={allergyId} variant="outline" className="mr-2">
+                            {allergen?.icon} {allergen?.name}
+                          </Badge>
+                        )
+                      })}
+                    </div>
+                    <p className="text-sm text-gray-600 mt-3">
+                      Esta receita foi adaptada para suas necessidades
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-6">
+          <Button 
+            onClick={goBack}
+            variant="outline"
+            className="mb-4"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Configurar alergias
+          </Button>
+          
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-800 mb-2">Receitas Fitness</h1>
+              {selectedAllergies.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  <span className="text-sm text-gray-600">Adaptado para:</span>
+                  {selectedAllergies.map(allergyId => {
+                    const allergen = ALLERGENS.find(a => a.id === allergyId)
+                    return (
+                      <Badge key={allergyId} variant="secondary" className="text-xs">
+                        {allergen?.icon} {allergen?.name}
+                      </Badge>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="mb-6">
+          <div className="flex flex-wrap gap-2">
+            {categories.map(category => (
+              <Button
+                key={category}
+                variant={selectedCategory === category ? "default" : "outline"}
+                size="sm"
+                onClick={() => setSelectedCategory(category)}
+                className="mb-2"
+              >
+                {category === 'all' ? 'Todas' : category}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {filteredRecipes.map((recipe) => {
+            const hasAllergyConflict = recipe.allergens.some(allergen => selectedAllergies.includes(allergen))
+            
+            return (
+              <Card 
+                key={recipe.id} 
+                className={`cursor-pointer transition-all duration-200 hover:shadow-lg hover:scale-105 ${
+                  hasAllergyConflict ? 'border-orange-200 bg-orange-50' : ''
+                }`}
+                onClick={() => setSelectedRecipe(recipe)}
+              >
+                <CardHeader className="pb-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle className="text-lg leading-tight">{recipe.name}</CardTitle>
+                    {hasAllergyConflict && (
+                      <AlertTriangle className="w-5 h-5 text-orange-500 flex-shrink-0" />
+                    )}
+                  </div>
+                  <Badge variant="outline" className="w-fit text-xs">
+                    {recipe.category}
+                  </Badge>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-sm text-gray-600">
+                      <div className="flex items-center gap-1">
+                        <Clock className="w-4 h-4" />
+                        {recipe.prepTime} min
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Users className="w-4 h-4" />
+                        {recipe.servings}
+                      </div>
+                    </div>
+                    
+                    <div className="flex justify-between text-sm">
+                      <span className="font-semibold text-green-600">{recipe.calories} kcal</span>
+                      <span className="font-semibold text-blue-600">{recipe.protein}g proteína</span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1">
+                      {recipe.tags.slice(0, 2).map(tag => (
+                        <Badge key={tag} variant="secondary" className="text-xs">
+                          {tag}
+                        </Badge>
+                      ))}
+                      {recipe.tags.length > 2 && (
+                        <Badge variant="secondary" className="text-xs">
+                          +{recipe.tags.length - 2}
+                        </Badge>
+                      )}
+                    </div>
+
+                    {hasAllergyConflict && (
+                      <div className="text-xs text-orange-600 bg-orange-100 p-2 rounded">
+                        ⚠️ Receita adaptada para suas alergias
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
